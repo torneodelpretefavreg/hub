@@ -600,6 +600,48 @@ const SEED_APPS = [
     tags:["POS","Eventi"], group:"Torneo del Prete", locked:true },
 ];
 
+/* Programmi aggiunti in un secondo momento: entrano una volta sola nell'elenco
+   sincronizzato (se non ci sono già), poi si possono modificare o eliminare come gli altri. */
+const PRESETS = {
+  proloco_v1: [
+    { icon:"🌐", name:"Sito Pro Loco Fabbrico",
+      desc:"Il sito pubblico: prossimo evento, calendario, lotteria, articoli e tesseramento.",
+      url:"https://torneodelpretefavreg.github.io/prolocofabbrico/",
+      tags:["Sito","Pubblico"], group:"Pro Loco Fabbrico" },
+    { icon:"✏️", name:"Modifica sito Pro Loco",
+      desc:"Pannello Pages CMS: cambia eventi, articoli, lotteria, direttivo e contatti. Si entra con GitHub.",
+      url:"https://app.pagescms.org/github/torneodelpretefavreg/prolocofabbrico/main",
+      tags:["CMS","Gestione"], group:"Pro Loco Fabbrico" },
+    { icon:"📊", name:"Area admin Pro Loco",
+      desc:"Riepilogo del sito: statistiche, stato della pubblicazione, dati ancora da completare.",
+      url:"https://torneodelpretefavreg.github.io/prolocofabbrico/admin.html",
+      tags:["Admin","Statistiche"], group:"Pro Loco Fabbrico" },
+    { icon:"📰", name:"La Piazza",
+      desc:"Il giornale del paese.",
+      url:"https://torneodelpretefavreg.github.io/lapiazza/",
+      tags:["Giornale","Pubblico"], group:"Pro Loco Fabbrico" },
+  ]
+};
+const normUrl = u => String(u || "").trim().toLowerCase().replace(/\/+$/, "");
+
+function applyPresets(){
+  if(!ref) return;
+  Object.keys(PRESETS).forEach(function(key){
+    ref.child("presets/" + key).once("value").then(function(snap){
+      if(snap.val()) return;
+      const have = {};
+      apps.forEach(function(a){ have[normUrl(a.url)] = true; });
+      const add = PRESETS[key].filter(function(a){ return !have[normUrl(a.url)]; }).map(seed);
+      if(add.length){
+        apps = apps.concat(add);
+        saveApps();
+        renderApps();
+      }
+      ref.child("presets/" + key).set(true).catch(function(){});
+    }).catch(function(){});
+  });
+}
+
 const K_APPS  = "hub_apps_v2";
 const K_VAULT = "hub_vault_v2";
 const K_AUTH  = "hub_auth_v2";
@@ -788,6 +830,7 @@ function startSync(){
       // se qui ho modifiche più recenti, le ripubblico invece di perderle
       if(localRec && localRec.ts && v.ts && localRec.ts > v.ts && localRec.list){
         ref.child("apps").set(localRec).catch(function(){});
+        if(!appsSnapSeen) applyPresets();
         appsSnapSeen = true;
         return;
       }
@@ -799,6 +842,7 @@ function startSync(){
       saveApps();
       renderApps();
     }
+    if(!appsSnapSeen) applyPresets();
     appsSnapSeen = true;
   }, function(){ setStatus(false, "offline"); });
 
